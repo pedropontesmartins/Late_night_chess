@@ -13,4 +13,4 @@ No rush. No pressure. Just enjoy the game.
 
 **☕ Grab a coffee. ♟️ Make your move. 🌙 Stay a little longer.**
 
-The browser version is a two-player game on one device. The original Pygame application remains available to run locally; GitHub Pages serves the browser version from `site/`.
+The browser version is a two-player game on one device. The original Pygame application remains available to run locally; GitHub Pages serves the browser version from the repository root.
