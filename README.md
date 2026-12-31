@@ -15,10 +15,17 @@ No rush. No pressure. Just enjoy the game.
 
 The browser version is a two-player game on one device. The original Pygame application remains available to run locally; GitHub Pages serves the browser version from the repository root.
 
-** How to play the full version **
+## Run the desktop version
 
-(you'll need to have the latest version of python instaled and the other extensions in the "requirements" file)
+Install Python and the packages in `requirements.txt`, then run `python main.py`.
 
-Dowload the .zip of this repositorie than run the folder on the cmd wwith the following command: "python main.py"
+## Local online mode
+
+Online mode relays a game between two desktop clients on the same computer. It binds only to `127.0.0.1` and cannot be reached by other devices on your network or over the internet.
+
+1. In one terminal, start the relay with `python main.py --server`.
+2. In two other terminals, start a client with `python main.py --mode online` in each, or choose **ONLINE MATCH** from the menu.
+
+The clients wait until both players are connected before either can move. Do not change the server bind address to a public or network interface.
 
 

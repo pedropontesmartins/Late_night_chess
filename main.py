@@ -109,6 +109,7 @@ class ChessApp:
 
         self.net: Optional[NetworkClient] = None
         self.player_color: Optional[chess.Color] = None
+        self.online_ready = False
         self.host = host
         self.port = port
         self.stockfish_path = stockfish_path
@@ -155,6 +156,7 @@ class ChessApp:
                 self.status_text = str(exc).splitlines()[0]
 
         if mode == "online":
+            self.online_ready = False
             self.net = NetworkClient(host=self.host, port=self.port)
             try:
                 self.net.connect()
@@ -250,7 +252,8 @@ class ChessApp:
             return self.game.turn != self.ai_color and not self._ai_thinking
         if self.mode == "online":
             return (
-                self.player_color is not None
+                self.online_ready
+                and self.player_color is not None
                 and self.game.turn == self.player_color
             )
         return False
@@ -373,8 +376,10 @@ class ChessApp:
             if message_type == "welcome":
                 color = message.get("color", "white")
                 self.player_color = chess.WHITE if color == "white" else chess.BLACK
+                self.online_ready = False
                 self.status_text = f"Connected as {color.capitalize()}. Waiting..."
             elif message_type == "start":
+                self.online_ready = True
                 self.status_text = self.game.status_message()
             elif message_type == "move":
                 try:
@@ -385,8 +390,10 @@ class ChessApp:
             elif message_type == "reset":
                 self._reset_game(broadcast=False)
             elif message_type in ("opponent_disconnected", "disconnected"):
+                self.online_ready = False
                 self.status_text = "Opponent disconnected."
             elif message_type == "error":
+                self.online_ready = False
                 self.status_text = message.get("message", "Server error.")
 
     def _reset_game(self, broadcast: bool = True) -> None:
@@ -417,6 +424,7 @@ class ChessApp:
             self.net.close()
             self.net = None
         self.player_color = None
+        self.online_ready = False
         self.mode = "menu"
         self.screen_state = "menu"
         self.menu_controls.show_main()
@@ -819,7 +827,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--host",
         default="127.0.0.1",
-        help="Server host for online mode",
+        help="Host to connect to in online mode (the server itself stays local-only)",
     )
     parser.add_argument(
         "--port",
@@ -844,7 +852,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     if args.server:
-        ChessServer(host=args.host, port=args.port).start()
+        ChessServer(port=args.port).start()
         sys.exit(0)
 
     ChessApp(

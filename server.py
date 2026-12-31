@@ -1,3 +1,4 @@
+import ipaddress
 import json
 import socket
 import threading
@@ -5,15 +6,24 @@ from typing import Dict, Optional, Tuple
 
 
 class ChessServer:
-    """TCP relay server pairing one White and one Black client."""
+    """Local-only TCP relay server pairing one White and one Black client."""
 
-    def __init__(self, host: str = "0.0.0.0", port: int = 5555):
-        self.host = host
+    def __init__(self, host: str = "127.0.0.1", port: int = 5555):
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError as exc:
+            raise ValueError("The chess server must bind to the local IPv4 loopback address 127.0.0.1.") from exc
+        if not isinstance(address, ipaddress.IPv4Address) or not address.is_loopback:
+            raise ValueError("The chess server must bind to the local IPv4 loopback address 127.0.0.1.")
+
+        self.host = str(address)
         self.port = port
         self._sock: Optional[socket.socket] = None
         self._running = False
         self._clients: Dict[str, socket.socket] = {}
         self._lock = threading.Lock()
+        self._match_started = False
+        self._has_started = False
 
     @staticmethod
     def _send_json(conn: socket.socket, payload: dict) -> None:
@@ -36,8 +46,14 @@ class ChessServer:
         try:
             self._send_json(conn, {"type": "welcome", "color": color})
             with self._lock:
-                ready_to_start = len(self._clients) == 2
+                ready_to_start = len(self._clients) == 2 and not self._match_started
+                restart_match = ready_to_start and self._has_started
+                if ready_to_start:
+                    self._match_started = True
+                    self._has_started = True
             if ready_to_start:
+                if restart_match:
+                    self._broadcast({"type": "reset"})
                 self._broadcast({"type": "start"})
 
             buffer = ""
@@ -53,13 +69,14 @@ class ChessServer:
                     message = json.loads(line)
                     if message.get("type") in ("move", "reset", "chat"):
                         self._broadcast(message, sender_color=color)
-        except (ConnectionResetError, json.JSONDecodeError, OSError):
-            pass
+        except (ConnectionResetError, json.JSONDecodeError, OSError) as exc:
+            print(f"[SERVER] {color} client ended: {exc}")
         finally:
             print(f"[SERVER] {color} disconnected")
             with self._lock:
                 if self._clients.get(color) is conn:
                     del self._clients[color]
+                    self._match_started = False
             try:
                 conn.close()
             except OSError:
@@ -81,6 +98,10 @@ class ChessServer:
                     conn, addr = self._sock.accept()
                 except socket.timeout:
                     continue
+                except OSError:
+                    if not self._running:
+                        break
+                    raise
 
                 with self._lock:
                     if "white" not in self._clients:
